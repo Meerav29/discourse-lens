@@ -89,7 +89,7 @@ td.d{white-space:nowrap;color:var(--ink2)}
 <div class="filter" id="filter"><span class="sw" id="fsw"></span><span>Showing <b id="fname"></b> only</span><button type="button" id="fclear">Show all</button></div>
 <section class="view" id="v-map">
 <div class="mapwrap">
-<div><div class="panel"><svg id="map" role="img" aria-label="Map of sources grouped by topic"></svg></div>
+<div><div class="panel"><svg id="map" role="group" aria-label="Map of sources grouped by topic"></svg></div>
 <div class="panel" id="timeline" hidden><h3 id="tl-h"></h3><svg id="tl" width="100%" height="64"></svg></div></div>
 <div class="panel topics" id="topics"></div>
 </div>
@@ -190,7 +190,7 @@ $("title").textContent=C.topic;
 let sel=null; // selected topic index or null
 const views=["map","claims","sources"];
 function show(v){views.forEach(x=>{$("v-"+x).hidden=x!==v;document.querySelector('nav [data-v="'+x+'"]').setAttribute("aria-selected",x===v);});
-  if(v==="map")drawMap();}
+  if(v==="map")drawMap();else closeCard();}
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{history.replaceState(null,"","#"+b.dataset.v);show(b.dataset.v);});
 function select(i){sel=(sel===i)?null:i;
   $("filter").classList.toggle("on",sel!=null);
@@ -215,7 +215,12 @@ function drawMap(){
   screen=L.nodes.map((o,k)=>({o,x:P[k][0]*s+ox,y:P[k][1]*s+oy,r:Math.min(11,Math.max(3,o.r*s))}));
   const g=el("g",{},svg);
   screen.forEach(p=>{const c=el("circle",{cx:p.x.toFixed(1),cy:p.y.toFixed(1),r:p.r.toFixed(1),fill:color(p.o.i),class:"pt"},g);
-    if(sel!=null&&p.o.i!==sel&&p.o.b!==sel)c.classList.add("dim");p.el=c;});
+    if(sel!=null&&p.o.i!==sel&&p.o.b!==sel)c.classList.add("dim");
+    else {
+      c.setAttribute("tabindex","0");c.setAttribute("role","button");c.setAttribute("aria-label",titleOf(p.o.a));
+      c.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openCard(p.o.a,c);}};
+    }
+    p.el=c;});
   placeLabels(svg,W,H,narrow);
   window.__dl.screen=screen.map(p=>({id:p.o.a.id,i:p.o.i,x:p.x,y:p.y,r:p.r}));
 }
@@ -336,7 +341,8 @@ function drawTable(){
 }
 
 // ---- source card ----
-function openCard(a){const c=$("card"),i=ci(a),st=stancesOf.get(a.id);
+let cardTrigger=null;
+function openCard(a,trigger=null){cardTrigger=trigger;const c=$("card"),i=ci(a),st=stancesOf.get(a.id);
   const sub=[a.domain,a.publish_date,a.source_type,a.read_depth?(a.read_depth==="full"?"read in full":"snippet only"):null].filter(Boolean).map(esc).join(" · ");
   c.innerHTML='<button class="linkbtn x" type="button" aria-label="Close">✕</button><h2>'+esc(titleOf(a))+'</h2><div class="sub">'+sub+'</div>'+
     '<div class="sub"><span class="sw" style="background:'+color(i)+'"></span> '+esc(cname(i))+(a.fit==="edge"?" (edge of topic)":"")+
@@ -344,8 +350,8 @@ function openCard(a){const c=$("card"),i=ci(a),st=stancesOf.get(a.id);
     (a.summary?'<p>'+esc(a.summary)+'</p>':"")+(a.quote?'<p>“'+esc(a.quote)+'”</p>':"")+
     (st.length?'<h3>Positions on shared claims</h3><ul>'+st.map(({p,s})=>'<li><span class="badge b-'+s.stance+'">'+STL[s.stance]+'</span>'+esc(p.statement)+'<br><span class="sub">'+esc(s.claim)+'</span></li>').join("")+"</ul>":"")+
     '<p><a href="'+esc(a.url)+'" target="_blank" rel="noopener">Open the source ↗</a></p>';
-  c.querySelector(".x").onclick=closeCard;c.classList.add("on");}
-function closeCard(){$("card").classList.remove("on");}
+  c.querySelector(".x").onclick=closeCard;c.classList.add("on");if(trigger)c.querySelector(".x").focus();}
+function closeCard(){const restore=$("card").contains(document.activeElement);$("card").classList.remove("on");if(restore&&cardTrigger)cardTrigger.focus();cardTrigger=null;}
 addEventListener("keydown",e=>{if(e.key==="Escape"){closeCard();hover(null);}});
 
 // ---- boot ----
