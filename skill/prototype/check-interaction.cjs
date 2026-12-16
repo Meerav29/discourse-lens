@@ -15,11 +15,26 @@ const { chromium } = require("playwright");
     const focused = page.locator("#map circle:focus");
     assert.equal(await focused.count(), 1);
     const title = await focused.getAttribute("aria-label");
+    async function resize(width) {
+      const original = await page.locator("#map circle").first().elementHandle();
+      await page.setViewportSize({width, height: 800});
+      await page.waitForFunction(node => !node.isConnected, original);
+      await original.dispose();
+    }
+    const id = await focused.getAttribute("data-source-id");
+    await resize(1100);
+    assert.equal(await focused.getAttribute("data-source-id"), id);
     await page.keyboard.press("Enter");
     assert.equal(await page.locator("#card h2").textContent(), title);
     assert.equal(await page.locator("#card .x:focus").count(), 1);
+    await resize(1000);
     await page.keyboard.press("Escape");
     assert.equal(await focused.getAttribute("aria-label"), title);
+    await focused.dispatchEvent("click", {detail: 0});
+    assert.equal(await page.locator("#card.on h2").textContent(), title);
+    await resize(1200);
+    await page.locator("#card .x").click();
+    assert.equal(await focused.getAttribute("data-source-id"), id);
     const mobile = await browser.newPage({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
     await mobile.goto(url);
     await mobile.locator("#topics .topic").nth(1).tap();

@@ -202,6 +202,7 @@ $("fclear").onclick=()=>select(sel);
 let screen=[];
 function drawMap(){
   const svg=$("map");if(!svg.getBoundingClientRect().width)return;
+  const focusedId=document.activeElement?.dataset.sourceId;
   svg.textContent="";
   const W=svg.getBoundingClientRect().width,narrow=W<560,H=Math.round(narrow?W*1.1:Math.min(620,W*0.68));
   svg.setAttribute("viewBox","0 0 "+W+" "+H);svg.setAttribute("height",H);
@@ -218,9 +219,12 @@ function drawMap(){
     if(sel!=null&&p.o.i!==sel&&p.o.b!==sel)c.classList.add("dim");
     else {
       c.setAttribute("tabindex","0");c.setAttribute("role","button");c.setAttribute("aria-label",titleOf(p.o.a));
+      c.dataset.sourceId=p.o.a.id;
+      c.onclick=e=>{if(e.detail===0){e.stopPropagation();openCard(p.o.a,c);}};
       c.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openCard(p.o.a,c);}};
     }
-    p.el=c;});
+    p.el=c;
+    if(focusedId!==undefined&&c.dataset.sourceId===focusedId)c.focus();});
   placeLabels(svg,W,H,narrow);
   window.__dl.screen=screen.map(p=>({id:p.o.a.id,i:p.o.i,x:p.x,y:p.y,r:p.r}));
 }
@@ -342,7 +346,7 @@ function drawTable(){
 
 // ---- source card ----
 let cardTrigger=null;
-function openCard(a,trigger=null){cardTrigger=trigger;const c=$("card"),i=ci(a),st=stancesOf.get(a.id);
+function openCard(a,trigger=null){cardTrigger=trigger?.dataset.sourceId;const c=$("card"),i=ci(a),st=stancesOf.get(a.id);
   const sub=[a.domain,a.publish_date,a.source_type,a.read_depth?(a.read_depth==="full"?"read in full":"snippet only"):null].filter(Boolean).map(esc).join(" · ");
   c.innerHTML='<button class="linkbtn x" type="button" aria-label="Close">✕</button><h2>'+esc(titleOf(a))+'</h2><div class="sub">'+sub+'</div>'+
     '<div class="sub"><span class="sw" style="background:'+color(i)+'"></span> '+esc(cname(i))+(a.fit==="edge"?" (edge of topic)":"")+
@@ -351,7 +355,7 @@ function openCard(a,trigger=null){cardTrigger=trigger;const c=$("card"),i=ci(a),
     (st.length?'<h3>Positions on shared claims</h3><ul>'+st.map(({p,s})=>'<li><span class="badge b-'+s.stance+'">'+STL[s.stance]+'</span>'+esc(p.statement)+'<br><span class="sub">'+esc(s.claim)+'</span></li>').join("")+"</ul>":"")+
     '<p><a href="'+esc(a.url)+'" target="_blank" rel="noopener">Open the source ↗</a></p>';
   c.querySelector(".x").onclick=closeCard;c.classList.add("on");if(trigger)c.querySelector(".x").focus();}
-function closeCard(){const restore=$("card").contains(document.activeElement);$("card").classList.remove("on");if(restore&&cardTrigger)cardTrigger.focus();cardTrigger=null;}
+function closeCard(){const restore=$("card").contains(document.activeElement);$("card").classList.remove("on");if(restore&&cardTrigger!=null)screen.find(p=>p.el.dataset.sourceId===cardTrigger)?.el.focus();cardTrigger=null;}
 addEventListener("keydown",e=>{if(e.key==="Escape"){closeCard();hover(null);}});
 
 // ---- boot ----
